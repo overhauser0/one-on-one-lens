@@ -1,0 +1,16 @@
+{
+  "name": "one-on-one-lens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "１対１指導 ALIEKチェック（iPad Safari リアルタイム文字起こし＆AI分析アプリ）",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0"
+  }
+}
