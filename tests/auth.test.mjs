@@ -91,3 +91,15 @@ test('login, session check, and logout flow', async () => {
   assert.equal(logoutRes.status, 200);
   assert.ok((logoutRes.headers.get('set-cookie') || '').includes('Max-Age=0'));
 });
+
+test('login fails closed with 500 when APP_PASSWORD is not configured', async () => {
+  const login = createLoginHandler({});
+  const res = await login(
+    new Request('https://example.netlify.app/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: '' }),
+    })
+  );
+  assert.equal(res.status, 500);
+});

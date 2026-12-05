@@ -21,8 +21,16 @@ export function createLoginHandler(env = process.env) {
       return jsonResponse({ error: '入力内容を確認してください' }, 400);
     }
 
+    const expectedPassword = getAppPassword(env);
+    if (!expectedPassword) {
+      return jsonResponse(
+        { error: 'ログイン用パスワードが未設定です。管理者にお問い合わせください' },
+        500
+      );
+    }
+
     const password = typeof body?.password === 'string' ? body.password : '';
-    if (!verifyPassword(password, getAppPassword(env))) {
+    if (!verifyPassword(password, expectedPassword)) {
       return jsonResponse({ error: 'パスワードが違います' }, 401);
     }
 

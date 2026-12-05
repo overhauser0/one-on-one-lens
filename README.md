@@ -42,7 +42,7 @@ iPad 版 Safari の音声文字起こし機能（Web Speech API）を使って�
 |---|---|---|
 | `GEMINI_API_KEY` | 必須 | Google Gemini API キー |
 | `GEMINI_MODEL` | 任意 | 使用する Gemini モデル名（未設定時は `gemini-2.5-flash`） |
-| `APP_PASSWORD` | 推奨 | ログイン用共有パスワード（未設定時は `netz`。必ず変更してください） |
+| `APP_PASSWORD` | 必須 | ログイン用共有パスワード（任意のパスワードを設定してください） |
 | `SESSION_SECRET` | 推奨 | ログインCookie署名用のランダム文字列（32文字以上を推奨） |
 
 ## iPad での利用上の注意

@@ -4,7 +4,7 @@ export const SESSION_COOKIE_NAME = 'aliek_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 export function getAppPassword(env = process.env) {
-  return env.APP_PASSWORD || 'netz';
+  return typeof env.APP_PASSWORD === 'string' ? env.APP_PASSWORD.trim() : '';
 }
 
 export function getSessionSecret(env = process.env) {
