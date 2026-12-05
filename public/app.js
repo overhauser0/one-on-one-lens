@@ -4,6 +4,7 @@ const DRAFT_STORAGE_KEY = 'aliek_check_draft_v1';
 
 const state = {
   authenticated: false,
+  currentView: 'boot', // 'boot' | 'login' | 'record' | 'result'
   speech: null,
   draftSaveTimer: null,
 };
@@ -44,7 +45,7 @@ function showToast(message, type = 'success') {
   setTimeout(() => {
     toast.classList.add('opacity-0');
     setTimeout(() => toast.remove(), 300);
-  }, 3400);
+  }, 3200);
 }
 
 async function requestJson(url, options = {}) {
@@ -67,13 +68,16 @@ async function requestJson(url, options = {}) {
 }
 
 // -----------------------------------------------------------------------------
-// View Switching & Auth
+// Screen Flow: boot -> login -> record -> result
 // -----------------------------------------------------------------------------
 
 function showView(viewName) {
+  state.currentView = viewName;
   document.getElementById('boot-view').classList.toggle('hidden', viewName !== 'boot');
   document.getElementById('login-view').classList.toggle('hidden', viewName !== 'login');
-  document.getElementById('app-view').classList.toggle('hidden', viewName !== 'app');
+  document.getElementById('record-view').classList.toggle('hidden', viewName !== 'record');
+  document.getElementById('result-view').classList.toggle('hidden', viewName !== 'result');
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 async function checkAuthSession() {
@@ -81,8 +85,8 @@ async function checkAuthSession() {
     const data = await requestJson('/api/auth/session', { method: 'GET' });
     state.authenticated = Boolean(data.authenticated);
     if (state.authenticated) {
-      showView('app');
       initSessionFormDefaults();
+      showView('record');
     } else {
       showView('login');
       document.getElementById('login-password')?.focus();
@@ -109,9 +113,8 @@ async function handleLoginSubmit(event) {
     });
     pwInput.value = '';
     state.authenticated = true;
-    showView('app');
     initSessionFormDefaults();
-    showToast('ログインしました');
+    showView('record');
   } catch (err) {
     errEl.textContent = err.message || 'ログインに失敗しました';
     errEl.classList.remove('hidden');
@@ -136,13 +139,44 @@ async function handleLogout() {
 }
 
 // -----------------------------------------------------------------------------
-// Draft Auto-Save (protects against accidental iPad reloads)
+// Draft Auto-Save & Recording State UI
 // -----------------------------------------------------------------------------
+
+function refreshRecordActionButtons() {
+  const hasTranscript = document.getElementById('transcript-input').value.trim().length > 0;
+  const analyzeBtn = document.getElementById('analyze-btn');
+  const startLabel = document.getElementById('rec-start-label');
+  const startBtn = document.getElementById('rec-start-btn');
+  const startDot = document.getElementById('rec-start-dot');
+  const helper = document.getElementById('rec-helper-text');
+
+  if (state.speech?.status === 'idle') {
+    analyzeBtn.classList.toggle('hidden', !hasTranscript);
+    if (hasTranscript) {
+      startLabel.textContent = '追加で録音する';
+      startBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'text-white');
+      startBtn.classList.add('bg-[#f5f4f0]', 'hover:bg-gray-200', 'text-[#242624]');
+      startDot?.classList.remove('bg-white');
+      startDot?.classList.add('bg-rose-600');
+      helper.textContent = '準備ができたら「チェック結果を見る」を押してください';
+    } else {
+      startLabel.textContent = '録音スタート';
+      startBtn.classList.remove('bg-[#f5f4f0]', 'hover:bg-gray-200', 'text-[#242624]');
+      startBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'text-white');
+      startDot?.classList.remove('bg-rose-600');
+      startDot?.classList.add('bg-white');
+      helper.textContent = state.speech?.supported
+        ? '授業が始まったら「録音スタート」を押してください'
+        : '下の「文字起こしを確認・修正する」にテキストを貼り付けてください';
+    }
+  }
+}
 
 function updateTranscriptCounter() {
   const text = document.getElementById('transcript-input').value || '';
   document.getElementById('transcript-char-count').textContent =
     `${text.length.toLocaleString()}文字`;
+  refreshRecordActionButtons();
 }
 
 function saveDraftNow() {
@@ -156,12 +190,9 @@ function saveDraftNow() {
       saved_at: Date.now(),
     };
     window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-    const statusEl = document.getElementById('draft-status-text');
-    if (draft.transcript.trim()) {
-      statusEl.textContent = '入力内容を自動一時保存しました';
-    } else {
-      statusEl.textContent = '';
-    }
+    document.getElementById('draft-status-text').textContent = draft.transcript.trim()
+      ? '自動で一時保存しています'
+      : '';
   } catch {
     // Ignore storage quota / private mode restrictions
   }
@@ -193,9 +224,7 @@ function loadDraftIfAny() {
     }
     if (typeof draft.transcript === 'string' && draft.transcript.trim()) {
       document.getElementById('transcript-input').value = draft.transcript;
-      document.getElementById('draft-status-text').textContent =
-        '前回の一時保存内容を復元しました';
-      updateTranscriptCounter();
+      document.getElementById('draft-status-text').textContent = '前回の続きを復元しました';
       return true;
     }
     return false;
@@ -224,22 +253,11 @@ function initSessionFormDefaults() {
   updateTranscriptCounter();
 
   if (restored) {
-    showToast('前回の文字起こし下書きを復元しました', 'info');
+    showToast('前回の文字起こしを復元しました', 'info');
   }
 }
 
-function handleNewSession() {
-  const hasContent =
-    document.getElementById('transcript-input').value.trim().length > 0 ||
-    !document.getElementById('report-area').classList.contains('hidden');
-
-  if (
-    hasContent &&
-    !window.confirm('現在の文字起こしとレポートをリセットして、新しい授業を始めますか？')
-  ) {
-    return;
-  }
-
+function startNextSession() {
   if (state.speech) {
     state.speech.stop();
     state.speech.resetTimer();
@@ -250,14 +268,12 @@ function handleNewSession() {
   document.getElementById('conducted-time-input').value = time;
   document.getElementById('notes-input').value = '';
   document.getElementById('transcript-input').value = '';
-  document.getElementById('interim-text').textContent = '';
-  document.getElementById('interim-box').classList.add('hidden');
+  document.getElementById('live-caption-text').textContent = '';
+  document.getElementById('live-caption-box').classList.add('hidden');
+  document.getElementById('transcript-details').open = !state.speech?.supported;
   clearDraftStorage();
   updateTranscriptCounter();
-
-  document.getElementById('report-area').classList.add('hidden');
-  document.getElementById('report-empty-state').classList.remove('hidden');
-  showToast('新しい授業の準備ができました', 'info');
+  showView('record');
 }
 
 // -----------------------------------------------------------------------------
@@ -284,9 +300,12 @@ function updateSpeechUI(status) {
   const badge = document.getElementById('rec-status-badge');
   const dot = document.getElementById('rec-status-dot');
   const text = document.getElementById('rec-status-text');
+  const helper = document.getElementById('rec-helper-text');
+  const controlsIdle = document.getElementById('controls-idle');
+  const controlsActive = document.getElementById('controls-active');
   const startBtn = document.getElementById('rec-start-btn');
   const pauseBtn = document.getElementById('rec-pause-btn');
-  const stopBtn = document.getElementById('rec-stop-btn');
+  const liveBox = document.getElementById('live-caption-box');
 
   badge.classList.remove(
     'bg-gray-100',
@@ -302,29 +321,32 @@ function updateSpeechUI(status) {
     badge.classList.add('bg-rose-100', 'text-rose-700');
     dot.classList.add('bg-rose-600', 'rec-dot-pulse');
     text.textContent = '録音中';
+    helper.textContent = '画面をオンのまま授業を行ってください';
 
-    startBtn.disabled = true;
-    pauseBtn.disabled = false;
+    controlsIdle.classList.add('hidden');
+    controlsActive.classList.remove('hidden');
     pauseBtn.textContent = '一時停止';
-    stopBtn.disabled = false;
   } else if (status === 'paused') {
     badge.classList.add('bg-amber-100', 'text-amber-800');
     dot.classList.add('bg-amber-500');
     text.textContent = '一時停止中';
+    helper.textContent = '「再開する」で続きを録音できます';
 
-    startBtn.disabled = true;
-    pauseBtn.disabled = false;
-    pauseBtn.textContent = '再開';
-    stopBtn.disabled = false;
+    controlsIdle.classList.add('hidden');
+    controlsActive.classList.remove('hidden');
+    pauseBtn.textContent = '再開する';
+    liveBox.classList.add('hidden');
   } else {
     badge.classList.add('bg-gray-100', 'text-gray-600');
     dot.classList.add('bg-gray-400');
-    text.textContent = '待機中';
+    text.textContent = '録音待機中';
 
+    controlsIdle.classList.remove('hidden');
+    controlsActive.classList.add('hidden');
     startBtn.disabled = !state.speech?.supported;
-    pauseBtn.disabled = true;
-    pauseBtn.textContent = '一時停止';
-    stopBtn.disabled = true;
+    liveBox.classList.add('hidden');
+    document.getElementById('live-caption-text').textContent = '';
+    refreshRecordActionButtons();
   }
 }
 
@@ -337,23 +359,21 @@ function initSpeechRecognition() {
     lang: 'ja-JP',
     onStateChange: (status) => {
       updateSpeechUI(status);
-      if (status !== 'recording') {
-        document.getElementById('interim-box').classList.add('hidden');
-        document.getElementById('interim-text').textContent = '';
-      }
     },
     onFinalSegment: (segment) => {
       appendTranscriptSegment(segment);
+      if (state.speech?.status === 'recording') {
+        const liveBox = document.getElementById('live-caption-box');
+        liveBox.classList.remove('hidden');
+        document.getElementById('live-caption-text').textContent = segment;
+      }
     },
     onInterimChange: (interim) => {
-      const box = document.getElementById('interim-box');
-      const el = document.getElementById('interim-text');
+      const box = document.getElementById('live-caption-box');
+      const el = document.getElementById('live-caption-text');
       if (interim) {
         box.classList.remove('hidden');
         el.textContent = interim;
-      } else {
-        box.classList.add('hidden');
-        el.textContent = '';
       }
     },
     onTimerTick: (seconds) => {
@@ -364,16 +384,17 @@ function initSpeechRecognition() {
 
   if (!support.supported) {
     unsupportedBanner.classList.remove('hidden');
+    document.getElementById('transcript-details').open = true;
     if (support.isIOSChrome) {
       unsupportedDetail.textContent =
-        '現在 iPad / iPhone 版 Chrome で開かれています。音声のリアルタイム文字起こしを使うには Safari でこのページを開いてください（下の欄への文字貼り付けによる分析はこのまま利用できます）。';
+        '現在 iPad / iPhone 版 Chrome で開かれています。音声の自動文字起こしを使うには Safari で開いてください（下の欄にテキストを貼り付けてチェックすることはこのまま可能です）。';
     }
   }
   updateSpeechUI('idle');
 }
 
 // -----------------------------------------------------------------------------
-// AI Review Execution & Report Rendering (strictly XSS-safe)
+// AI Review Execution & Result Screen Rendering (strictly XSS-safe)
 // -----------------------------------------------------------------------------
 
 function createScoreDots(score, maxScore = 5) {
@@ -410,10 +431,6 @@ function createBulletCard(text, accentClass) {
 }
 
 function renderReport(data) {
-  document.getElementById('report-empty-state').classList.add('hidden');
-  const reportArea = document.getElementById('report-area');
-  reportArea.classList.remove('hidden');
-
   const session = data.session || {};
   document.getElementById('report-date').textContent = session.conducted_date || '-';
   document.getElementById('report-time').textContent = session.conducted_time || '-';
@@ -557,9 +574,8 @@ function renderReport(data) {
     overallEl.textContent = '';
   }
 
-  if (window.innerWidth < 1024) {
-    reportArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  // Transition to Result screen
+  showView('result');
 }
 
 async function handleAnalyzeClick() {
@@ -569,7 +585,7 @@ async function handleAnalyzeClick() {
 
   const transcript = document.getElementById('transcript-input').value;
   if (!transcript.trim()) {
-    showToast('文字起こしテキストを入力または録音してください', 'error');
+    showToast('先に録音するか、文字起こしを入力してください', 'error');
     return;
   }
 
@@ -583,9 +599,9 @@ async function handleAnalyzeClick() {
   };
 
   const btn = document.getElementById('analyze-btn');
-  const spinner = document.getElementById('loading-spinner');
+  const overlay = document.getElementById('analyzing-overlay');
   btn.disabled = true;
-  spinner.classList.remove('hidden');
+  overlay.classList.remove('hidden');
 
   try {
     const result = await requestJson('/api/review', {
@@ -593,19 +609,18 @@ async function handleAnalyzeClick() {
       body: JSON.stringify(payload),
     });
     renderReport(result);
-    showToast('ALIEKチェックが完了しました');
   } catch (err) {
     if (err.status === 401) {
       saveDraftNow();
       state.authenticated = false;
       showView('login');
-      showToast('ログインの有効期限が切れました。再度ログインしてください（下書きは保持されています）', 'error');
+      showToast('ログインの有効期限が切れました。再度ログインしてください', 'error');
       return;
     }
-    showToast(err.message || '分析に失敗しました', 'error');
+    showToast(err.message || 'チェック結果の作成に失敗しました', 'error');
   } finally {
     btn.disabled = false;
-    spinner.classList.add('hidden');
+    overlay.classList.add('hidden');
   }
 }
 
@@ -616,9 +631,8 @@ async function handleAnalyzeClick() {
 function bindEvents() {
   document.getElementById('login-form').addEventListener('submit', handleLoginSubmit);
   document.getElementById('logout-btn').addEventListener('click', handleLogout);
-  document.getElementById('new-session-btn').addEventListener('click', handleNewSession);
 
-  // Speech buttons
+  // Recording controls
   document.getElementById('rec-start-btn').addEventListener('click', () => {
     state.speech?.start();
   });
@@ -632,7 +646,8 @@ function bindEvents() {
   });
   document.getElementById('rec-stop-btn').addEventListener('click', () => {
     state.speech?.stop();
-    showToast('録音を停止しました。内容を確認してチェックを実行してください。', 'info');
+    refreshRecordActionButtons();
+    showToast('録音を終了しました。「チェック結果を見る」を押してください', 'info');
   });
 
   // Draft auto-save listeners
@@ -648,13 +663,23 @@ function bindEvents() {
   document.getElementById('clear-transcript-btn').addEventListener('click', () => {
     const ta = document.getElementById('transcript-input');
     if (!ta.value.trim()) return;
-    if (!window.confirm('文字起こしテキストをすべてクリアしますか？')) return;
+    if (!window.confirm('文字起こしをすべて消しますか？')) return;
     ta.value = '';
+    if (state.speech) state.speech.resetTimer();
     updateTranscriptCounter();
     saveDraftNow();
   });
 
+  // Analyze & Result navigation
   document.getElementById('analyze-btn').addEventListener('click', handleAnalyzeClick);
+  document.getElementById('back-to-record-btn').addEventListener('click', () => {
+    showView('record');
+  });
+  document.getElementById('next-session-btn').addEventListener('click', () => {
+    if (window.confirm('次の授業の録音画面へ進みますか？（現在の結果は画面から閉じられます）')) {
+      startNextSession();
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
