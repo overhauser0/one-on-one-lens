@@ -33,15 +33,22 @@ function normalizeFiveScaleScore(val) {
   return Math.max(1, Math.min(5, Math.round(num)));
 }
 
+function stripCharCountAnnotations(text) {
+  return String(text ?? '')
+    .replace(/\s*[（(]\s*(?:約\s*)?[0-9０-９]+\s*文字(?:程度)?\s*[）)]/g, '')
+    .trim();
+}
+
 function normalizeStringArray(val) {
   if (Array.isArray(val)) {
     return val
-      .map((item) => String(item ?? '').trim())
+      .map((item) => stripCharCountAnnotations(item))
       .filter(Boolean)
       .slice(0, 5);
   }
   if (typeof val === 'string' && val.trim()) {
-    return [val.trim()];
+    const cleaned = stripCharCountAnnotations(val);
+    return cleaned ? [cleaned] : [];
   }
   return [];
 }
@@ -86,7 +93,7 @@ export function parseAndValidateAliekJson(rawText) {
     if (entry && typeof entry === 'object') {
       aliek_scores[axis.key] = {
         score: normalizeFiveScaleScore(entry.score),
-        reason: String(entry.reason ?? '').trim(),
+        reason: stripCharCountAnnotations(entry.reason),
       };
     } else {
       aliek_scores[axis.key] = {
@@ -98,7 +105,7 @@ export function parseAndValidateAliekJson(rawText) {
 
   const good_points = normalizeStringArray(parsed.good_points);
   const improvement_points = normalizeStringArray(parsed.improvement_points);
-  const overall_comment = String(parsed.overall_comment ?? '').trim();
+  const overall_comment = stripCharCountAnnotations(parsed.overall_comment);
 
   return {
     action_counts,

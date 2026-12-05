@@ -1,12 +1,13 @@
 :root {
-  --bg-base: #f5f4f0;
-  --card-dark: #242624;
-  --text-main: #1a1a1a;
+  --bg-top: #f0f7ff;
+  --bg-mid: #f8fbff;
+  --bg-bottom: #fff9f2;
+  --text-main: #1e293b;
 }
 
 body {
   font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bg-base);
+  background: linear-gradient(135deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bottom) 100%);
   color: var(--text-main);
   -webkit-tap-highlight-color: transparent;
 }
@@ -17,7 +18,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1d1d1;
+  background: #cbd5e1;
   border-radius: 10px;
 }
 
@@ -40,12 +41,19 @@ body {
 @media print {
   @page {
     size: A4;
-    margin: 7mm;
+    margin: 7mm 8mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body {
-    background-color: white !important;
+    background: white !important;
     padding: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.45 !important;
   }
 
   .no-print {
@@ -59,6 +67,11 @@ body {
     padding: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    border: none !important;
+  }
+
+  .print-compact-stack > * + * {
+    margin-top: 10px !important;
   }
 
   .print-break-inside-avoid {
@@ -68,5 +81,24 @@ body {
 
   .print-counts-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .print-table-wrap {
+    overflow: visible !important;
+  }
+
+  .print-aliek-table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .print-aliek-table th,
+  .print-aliek-table td {
+    padding: 6px 8px !important;
+  }
+
+  .print-section-box {
+    padding: 10px 12px !important;
   }
 }

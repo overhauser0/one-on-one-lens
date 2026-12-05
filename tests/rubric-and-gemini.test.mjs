@@ -25,7 +25,7 @@ test('rubric defines 3 action metrics and ALIEK 5 axes with exact company slogan
   assert.ok(ONE_ON_ONE_SYSTEM_PROMPT.includes('生徒の答えを否定しない'));
 });
 
-test('parseAndValidateAliekJson parses fenced JSON and clamps values safely', () => {
+test('parseAndValidateAliekJson parses fenced JSON, clamps values, and strips character counts', () => {
   const raw = [
     '```json',
     JSON.stringify({
@@ -35,18 +35,18 @@ test('parseAndValidateAliekJson parses fenced JSON and clamps values safely', ()
         teacher_question_count: '14',
       },
       aliek_scores: {
-        active: { score: 8, reason: '否定せず丁寧に受け止めていた。' },
-        leading: { score: 0, reason: '日割り宿題の記載確認がなかった。' },
-        interesting: { score: 4, reason: '生徒に説明させる場面が多かった。' },
+        active: { score: 8, reason: '否定せず丁寧に受け止めていた。（62文字）' },
+        leading: { score: 0, reason: '日割り宿題の記載確認がなかった。(48文字)' },
+        interesting: { score: 4, reason: '生徒に説明させる場面が多かった。（約55文字）' },
         encouraging: { score: 5, reason: '終始笑顔を引き出していた。' },
         knowledgeable: { score: 3, reason: '公式の覚え方のコツを紹介した。' },
       },
-      good_points: ['生徒の考えを最後まで待てていた', '具体的なほめ言葉が多かった'],
+      good_points: ['生徒の考えを最後まで待てていた（30文字）', '具体的なほめ言葉が多かった'],
       improvement_points: [
-        '計算ミスの場面で先に「どこでずれたかな？」と問いかけるとさらに良かった',
+        '計算ミスの場面で先に「どこでずれたかな？」と問いかけるとさらに良かった（45文字）',
         '３６５DAYSノートへの日割り記入を授業終盤に確認しましょう',
       ],
-      overall_comment: '明るく前向きな１対１指導でした。',
+      overall_comment: '明るく前向きな１対１指導でした。（72文字）',
     }),
     '```',
   ].join('\n');
@@ -60,12 +60,18 @@ test('parseAndValidateAliekJson parses fenced JSON and clamps values safely', ()
   });
 
   assert.equal(parsed.aliek_scores.active.score, 5);
+  assert.equal(parsed.aliek_scores.active.reason, '否定せず丁寧に受け止めていた。');
   assert.equal(parsed.aliek_scores.leading.score, 1);
+  assert.equal(parsed.aliek_scores.leading.reason, '日割り宿題の記載確認がなかった。');
   assert.equal(parsed.aliek_scores.interesting.score, 4);
+  assert.equal(parsed.aliek_scores.interesting.reason, '生徒に説明させる場面が多かった。');
   assert.equal(parsed.aliek_scores.encouraging.score, 5);
   assert.equal(parsed.aliek_scores.knowledgeable.score, 3);
-  assert.equal(parsed.good_points.length, 2);
-  assert.equal(parsed.improvement_points.length, 2);
+  assert.equal(parsed.good_points[0], '生徒の考えを最後まで待てていた');
+  assert.equal(
+    parsed.improvement_points[0],
+    '計算ミスの場面で先に「どこでずれたかな？」と問いかけるとさらに良かった'
+  );
   assert.equal(parsed.overall_comment, '明るく前向きな１対１指導でした。');
 });
 

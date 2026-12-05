@@ -9,6 +9,58 @@ const state = {
   draftSaveTimer: null,
 };
 
+const COUNT_CARD_THEMES = {
+  approval_count: {
+    card: 'bg-pink-50 border border-pink-200',
+    label: 'text-pink-800',
+    num: 'text-pink-600',
+    unit: 'text-pink-500',
+  },
+  student_explanation_count: {
+    card: 'bg-emerald-50 border border-emerald-200',
+    label: 'text-emerald-800',
+    num: 'text-emerald-600',
+    unit: 'text-emerald-500',
+  },
+  teacher_question_count: {
+    card: 'bg-sky-50 border border-sky-200',
+    label: 'text-sky-800',
+    num: 'text-sky-600',
+    unit: 'text-sky-500',
+  },
+};
+
+const ALIEK_LETTER_BADGE_THEMES = {
+  A: 'bg-sky-500 text-white',
+  L: 'bg-emerald-500 text-white',
+  I: 'bg-amber-500 text-white',
+  E: 'bg-pink-500 text-white',
+  K: 'bg-violet-500 text-white',
+};
+
+const STAR_SCORE_THEMES = {
+  5: {
+    star: 'text-emerald-500',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  4: {
+    star: 'text-sky-500',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+  3: {
+    star: 'text-amber-500',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  2: {
+    star: 'text-orange-500',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200',
+  },
+  1: {
+    star: 'text-rose-500',
+    badge: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+};
+
 // -----------------------------------------------------------------------------
 // Utilities
 // -----------------------------------------------------------------------------
@@ -35,10 +87,10 @@ function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   const bg =
     type === 'error'
-      ? 'bg-rose-700 text-white'
+      ? 'bg-rose-600 text-white'
       : type === 'info'
-        ? 'bg-gray-800 text-white'
-        : 'bg-[#242624] text-white';
+        ? 'bg-slate-700 text-white'
+        : 'bg-indigo-600 text-white';
   toast.className = `${bg} px-4 py-3 rounded-2xl shadow-lg text-sm font-medium pointer-events-auto transition-opacity duration-300`;
   toast.textContent = message;
   container.appendChild(toast);
@@ -154,16 +206,16 @@ function refreshRecordActionButtons() {
     analyzeBtn.classList.toggle('hidden', !hasTranscript);
     if (hasTranscript) {
       startLabel.textContent = '追加で録音する';
-      startBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'text-white');
-      startBtn.classList.add('bg-[#f5f4f0]', 'hover:bg-gray-200', 'text-[#242624]');
+      startBtn.classList.remove('bg-rose-500', 'hover:bg-rose-600', 'text-white');
+      startBtn.classList.add('bg-sky-50', 'hover:bg-sky-100', 'text-sky-800', 'border', 'border-sky-200');
       startDot?.classList.remove('bg-white');
-      startDot?.classList.add('bg-rose-600');
+      startDot?.classList.add('bg-rose-500');
       helper.textContent = '準備ができたら「チェック結果を見る」を押してください';
     } else {
       startLabel.textContent = '録音スタート';
-      startBtn.classList.remove('bg-[#f5f4f0]', 'hover:bg-gray-200', 'text-[#242624]');
-      startBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'text-white');
-      startDot?.classList.remove('bg-rose-600');
+      startBtn.classList.remove('bg-sky-50', 'hover:bg-sky-100', 'text-sky-800', 'border', 'border-sky-200');
+      startBtn.classList.add('bg-rose-500', 'hover:bg-rose-600', 'text-white');
+      startDot?.classList.remove('bg-rose-500');
       startDot?.classList.add('bg-white');
       helper.textContent = state.speech?.supported
         ? '授業が始まったら「録音スタート」を押してください'
@@ -172,10 +224,14 @@ function refreshRecordActionButtons() {
   }
 }
 
-function updateTranscriptCounter() {
-  const text = document.getElementById('transcript-input').value || '';
-  document.getElementById('transcript-char-count').textContent =
-    `${text.length.toLocaleString()}文字`;
+function updateTranscriptStatus() {
+  const hasText = (document.getElementById('transcript-input').value || '').trim().length > 0;
+  const pill = document.getElementById('transcript-status-pill');
+  if (pill) {
+    pill.textContent = hasText ? '入力あり' : '未入力';
+    pill.classList.toggle('text-emerald-600', hasText);
+    pill.classList.toggle('text-slate-400', !hasText);
+  }
   refreshRecordActionButtons();
 }
 
@@ -250,7 +306,7 @@ function initSessionFormDefaults() {
   const restored = loadDraftIfAny();
   if (!dateInput.value) dateInput.value = date;
   if (!timeInput.value) timeInput.value = time;
-  updateTranscriptCounter();
+  updateTranscriptStatus();
 
   if (restored) {
     showToast('前回の文字起こしを復元しました', 'info');
@@ -272,7 +328,7 @@ function startNextSession() {
   document.getElementById('live-caption-box').classList.add('hidden');
   document.getElementById('transcript-details').open = !state.speech?.supported;
   clearDraftStorage();
-  updateTranscriptCounter();
+  updateTranscriptStatus();
   showView('record');
 }
 
@@ -292,7 +348,7 @@ function appendTranscriptSegment(segment) {
     textarea.value = `${current}${separator}${cleaned}`;
   }
   textarea.scrollTop = textarea.scrollHeight;
-  updateTranscriptCounter();
+  updateTranscriptStatus();
   saveDraftNow();
 }
 
@@ -308,18 +364,18 @@ function updateSpeechUI(status) {
   const liveBox = document.getElementById('live-caption-box');
 
   badge.classList.remove(
-    'bg-gray-100',
-    'text-gray-600',
+    'bg-sky-50',
+    'text-sky-700',
     'bg-rose-100',
     'text-rose-700',
     'bg-amber-100',
     'text-amber-800'
   );
-  dot.classList.remove('bg-gray-400', 'bg-rose-600', 'bg-amber-500', 'rec-dot-pulse');
+  dot.classList.remove('bg-sky-400', 'bg-rose-500', 'bg-amber-500', 'rec-dot-pulse');
 
   if (status === 'recording') {
     badge.classList.add('bg-rose-100', 'text-rose-700');
-    dot.classList.add('bg-rose-600', 'rec-dot-pulse');
+    dot.classList.add('bg-rose-500', 'rec-dot-pulse');
     text.textContent = '録音中';
     helper.textContent = '画面をオンのまま授業を行ってください';
 
@@ -337,8 +393,8 @@ function updateSpeechUI(status) {
     pauseBtn.textContent = '再開する';
     liveBox.classList.add('hidden');
   } else {
-    badge.classList.add('bg-gray-100', 'text-gray-600');
-    dot.classList.add('bg-gray-400');
+    badge.classList.add('bg-sky-50', 'text-sky-700');
+    dot.classList.add('bg-sky-400');
     text.textContent = '録音待機中';
 
     controlsIdle.classList.remove('hidden');
@@ -397,29 +453,44 @@ function initSpeechRecognition() {
 // AI Review Execution & Result Screen Rendering (strictly XSS-safe)
 // -----------------------------------------------------------------------------
 
-function createScoreDots(score, maxScore = 5) {
+function createStarRatingCell(score, maxScore = 5) {
+  const clamped = Math.max(1, Math.min(maxScore, Math.round(Number(score) || 1)));
+  const theme = STAR_SCORE_THEMES[clamped] || STAR_SCORE_THEMES[3];
+
   const wrap = document.createElement('div');
-  wrap.className = 'flex items-center gap-1';
-  wrap.setAttribute('aria-label', `${score} / ${maxScore}`);
+  wrap.className = 'flex flex-col items-start gap-1';
+  wrap.setAttribute('aria-label', `${clamped} / ${maxScore}`);
+
+  const starsLine = document.createElement('div');
+  starsLine.className = 'text-base leading-none tracking-wider whitespace-nowrap';
 
   for (let i = 1; i <= maxScore; i += 1) {
-    const dot = document.createElement('span');
-    dot.className =
-      i <= score
-        ? 'w-2.5 h-2.5 rounded-full bg-[#242624]'
-        : 'w-2.5 h-2.5 rounded-full bg-gray-200';
-    wrap.appendChild(dot);
+    const starSpan = document.createElement('span');
+    if (i <= clamped) {
+      starSpan.className = theme.star;
+      starSpan.textContent = '★';
+    } else {
+      starSpan.className = 'text-slate-300';
+      starSpan.textContent = '☆';
+    }
+    starsLine.appendChild(starSpan);
   }
+
+  const badge = document.createElement('span');
+  badge.className = `inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border font-mono ${theme.badge}`;
+  badge.textContent = `${clamped} / ${maxScore}`;
+
+  wrap.appendChild(starsLine);
+  wrap.appendChild(badge);
   return wrap;
 }
 
-function createBulletCard(text, accentClass) {
+function createCompactListItem(text, dotColorClass) {
   const li = document.createElement('li');
-  li.className =
-    'flex items-start gap-3 text-sm text-gray-800 bg-white border border-gray-100 p-3.5 rounded-2xl shadow-sm';
+  li.className = 'py-2 first:pt-0 last:pb-0 flex items-start gap-2';
 
   const dot = document.createElement('span');
-  dot.className = `w-2 h-2 rounded-full mt-2 shrink-0 ${accentClass}`;
+  dot.className = `w-1.5 h-1.5 rounded-full mt-2 shrink-0 ${dotColorClass}`;
 
   const span = document.createElement('span');
   span.className = 'leading-relaxed whitespace-pre-line break-words';
@@ -446,28 +517,29 @@ function renderReport(data) {
     notesEl.textContent = '';
   }
 
-  // 1. Action counts (3 metrics)
+  // 1. Action counts (3 bright pastel cards)
   const countsGrid = document.getElementById('report-counts-grid');
   countsGrid.innerHTML = '';
   const metrics = data.action_metrics || [];
   const counts = data.action_counts || {};
   metrics.forEach((metric) => {
+    const theme = COUNT_CARD_THEMES[metric.key] || COUNT_CARD_THEMES.teacher_question_count;
     const card = document.createElement('div');
-    card.className = 'bg-[#242624] text-white p-4 rounded-[20px] text-center';
+    card.className = `${theme.card} p-3 sm:p-3.5 rounded-2xl text-center`;
 
     const label = document.createElement('p');
-    label.className = 'text-xs text-gray-300 font-medium mb-1.5 leading-snug';
+    label.className = `text-[11px] font-semibold mb-1 leading-snug ${theme.label}`;
     label.textContent = metric.label;
 
     const valRow = document.createElement('div');
-    valRow.className = 'flex items-baseline justify-center gap-1';
+    valRow.className = 'flex items-baseline justify-center gap-0.5';
 
     const num = document.createElement('span');
-    num.className = 'text-3xl font-bold';
+    num.className = `text-2xl sm:text-3xl font-bold ${theme.num}`;
     num.textContent = String(counts[metric.key] ?? 0);
 
     const unit = document.createElement('span');
-    unit.className = 'text-xs text-gray-400';
+    unit.className = `text-xs font-medium ${theme.unit}`;
     unit.textContent = metric.unit || '回';
 
     valRow.appendChild(num);
@@ -477,9 +549,9 @@ function renderReport(data) {
     countsGrid.appendChild(card);
   });
 
-  // 2. ALIEK 5 axes (5-point scale)
-  const aliekList = document.getElementById('report-aliek-list');
-  aliekList.innerHTML = '';
+  // 2. ALIEK実践 (single compact table with colored ★ ratings)
+  const aliekTbody = document.getElementById('report-aliek-tbody');
+  aliekTbody.innerHTML = '';
   const axes = data.aliek_axes || [];
   const scores = data.aliek_scores || {};
   let totalScore = 0;
@@ -492,75 +564,68 @@ function renderReport(data) {
     totalScore += score;
     totalMax += maxScore;
 
-    const card = document.createElement('div');
-    card.className = 'bg-[#faf9f6] border border-gray-200/80 rounded-2xl p-4';
+    const tr = document.createElement('tr');
+    tr.className = 'align-top';
 
-    const topRow = document.createElement('div');
-    topRow.className = 'flex flex-wrap items-center justify-between gap-2';
+    // Column 1: Axis name + slogan
+    const tdItem = document.createElement('td');
+    tdItem.className = 'py-2.5 px-3';
 
     const titleWrap = document.createElement('div');
-    titleWrap.className = 'flex items-center gap-2.5 min-w-0';
+    titleWrap.className = 'flex items-start gap-2';
 
     const badge = document.createElement('span');
-    badge.className =
-      'w-8 h-8 rounded-xl bg-[#242624] text-white font-bold text-sm flex items-center justify-center shrink-0';
+    const badgeColor = ALIEK_LETTER_BADGE_THEMES[axis.letter] || 'bg-indigo-500 text-white';
+    badge.className = `w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${badgeColor}`;
     badge.textContent = axis.letter;
 
     const textWrap = document.createElement('div');
     textWrap.className = 'min-w-0';
 
     const nameLine = document.createElement('p');
-    nameLine.className = 'text-sm font-bold text-[#242624] leading-snug';
+    nameLine.className = 'text-xs font-bold text-slate-800 leading-snug';
     nameLine.textContent = `${axis.name}（${axis.jaLabel}）`;
 
     const sloganLine = document.createElement('p');
-    sloganLine.className = 'text-xs text-gray-500';
+    sloganLine.className = 'text-[11px] text-slate-500 leading-snug mt-0.5';
     sloganLine.textContent = `「${axis.slogan}」`;
 
     textWrap.appendChild(nameLine);
     textWrap.appendChild(sloganLine);
     titleWrap.appendChild(badge);
     titleWrap.appendChild(textWrap);
+    tdItem.appendChild(titleWrap);
 
-    const scoreWrap = document.createElement('div');
-    scoreWrap.className = 'flex items-center gap-2.5 shrink-0';
+    // Column 2: Colored stars + score pill
+    const tdRating = document.createElement('td');
+    tdRating.className = 'py-2.5 px-3 whitespace-nowrap';
+    tdRating.appendChild(createStarRatingCell(score, maxScore));
 
-    scoreWrap.appendChild(createScoreDots(score, maxScore));
+    // Column 3: Reason comment
+    const tdReason = document.createElement('td');
+    tdReason.className = 'py-2.5 px-3 text-xs text-slate-700 leading-relaxed';
+    tdReason.textContent = entry.reason || '—';
 
-    const scoreNum = document.createElement('span');
-    scoreNum.className = 'text-base font-bold text-[#242624] font-mono';
-    scoreNum.textContent = `${score}/${maxScore}`;
-    scoreWrap.appendChild(scoreNum);
-
-    topRow.appendChild(titleWrap);
-    topRow.appendChild(scoreWrap);
-    card.appendChild(topRow);
-
-    if (entry.reason) {
-      const reasonEl = document.createElement('p');
-      reasonEl.className =
-        'text-xs text-gray-700 leading-relaxed mt-2.5 pt-2.5 border-t border-gray-200/70';
-      reasonEl.textContent = entry.reason;
-      card.appendChild(reasonEl);
-    }
-
-    aliekList.appendChild(card);
+    tr.appendChild(tdItem);
+    tr.appendChild(tdRating);
+    tr.appendChild(tdReason);
+    aliekTbody.appendChild(tr);
   });
 
-  document.getElementById('report-aliek-total').textContent = `${totalScore} / ${totalMax}`;
+  document.getElementById('report-aliek-total').textContent = `合計 ${totalScore} / ${totalMax}`;
 
   // 3. Good points
   const goodList = document.getElementById('report-good-list');
   goodList.innerHTML = '';
   (data.good_points || []).forEach((pt) => {
-    goodList.appendChild(createBulletCard(pt, 'bg-emerald-500'));
+    goodList.appendChild(createCompactListItem(pt, 'bg-emerald-500'));
   });
 
   // 4. Improvement points
   const impList = document.getElementById('report-improvement-list');
   impList.innerHTML = '';
   (data.improvement_points || []).forEach((pt) => {
-    impList.appendChild(createBulletCard(pt, 'bg-amber-500'));
+    impList.appendChild(createCompactListItem(pt, 'bg-amber-500'));
   });
 
   // 5. Overall comment
@@ -574,7 +639,6 @@ function renderReport(data) {
     overallEl.textContent = '';
   }
 
-  // Transition to Result screen
   showView('result');
 }
 
@@ -657,7 +721,7 @@ function bindEvents() {
     }
   );
   document.getElementById('transcript-input').addEventListener('input', () => {
-    updateTranscriptCounter();
+    updateTranscriptStatus();
     scheduleDraftSave();
   });
   document.getElementById('clear-transcript-btn').addEventListener('click', () => {
@@ -666,7 +730,7 @@ function bindEvents() {
     if (!window.confirm('文字起こしをすべて消しますか？')) return;
     ta.value = '';
     if (state.speech) state.speech.resetTimer();
-    updateTranscriptCounter();
+    updateTranscriptStatus();
     saveDraftNow();
   });
 
